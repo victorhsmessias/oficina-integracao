@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { LoadingScreen } from './components/LoadingScreen';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -9,21 +9,47 @@ const EditorPage = lazy(() =>
   import('./pages/EditorPage').then((module) => ({ default: module.EditorPage })),
 );
 
+const ProjectsPage = lazy(() =>
+  import('./pages/ProjectsPage').then((module) => ({ default: module.ProjectsPage })),
+);
+
+function Protected({ children }: { children: ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <Suspense fallback={<LoadingScreen />}>{children}</Suspense>
+    </ProtectedRoute>
+  );
+}
+
 export function AppRoutes() {
   return (
     <Routes>
       <Route path={ROUTES.login} element={<LoginPage />} />
       <Route
-        path={ROUTES.editor}
+        path={ROUTES.projects}
         element={
-          <ProtectedRoute>
-            <Suspense fallback={<LoadingScreen />}>
-              <EditorPage />
-            </Suspense>
-          </ProtectedRoute>
+          <Protected>
+            <ProjectsPage />
+          </Protected>
         }
       />
-      <Route path="*" element={<Navigate to={ROUTES.editor} replace />} />
+      <Route
+        path={ROUTES.editor}
+        element={
+          <Protected>
+            <EditorPage />
+          </Protected>
+        }
+      />
+      <Route
+        path={ROUTES.project}
+        element={
+          <Protected>
+            <EditorPage />
+          </Protected>
+        }
+      />
+      <Route path="*" element={<Navigate to={ROUTES.projects} replace />} />
     </Routes>
   );
 }

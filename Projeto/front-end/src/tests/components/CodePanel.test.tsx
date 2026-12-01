@@ -21,6 +21,37 @@ describe('CodePanel', () => {
     expect(screen.getByRole('button', { name: 'Copiar código' })).toBeDisabled();
   });
 
+  it('shows the problems instead of the code and disables copying', () => {
+    render(
+      <CodePanel
+        code={CODE}
+        language="Portugol"
+        isEmpty={false}
+        issues={['O bloco "Repetir 3 vezes" está vazio.', 'O bloco "Se" está sem condição.']}
+      />,
+    );
+
+    expect(screen.getByText('Ainda não dá para gerar o código. Arrume estes blocos:')).toBeInTheDocument();
+    const list = screen.getByLabelText('Problemas nos blocos');
+    expect(list).toHaveTextContent('O bloco "Repetir 3 vezes" está vazio.');
+    expect(list).toHaveTextContent('O bloco "Se" está sem condição.');
+    expect(screen.queryByLabelText('Código Portugol gerado')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Copiar código' })).toBeDisabled();
+  });
+
+  it('uses the singular when there is only one problem', () => {
+    render(<CodePanel code="" language="Portugol" isEmpty={false} issues={['Um problema.']} />);
+
+    expect(screen.getByText('Ainda não dá para gerar o código. Arrume este bloco:')).toBeInTheDocument();
+  });
+
+  it('prefers the empty program message over problems', () => {
+    render(<CodePanel code="" language="Portugol" isEmpty issues={['Um problema.']} />);
+
+    expect(screen.getByText(/arraste blocos/i)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Problemas nos blocos')).not.toBeInTheDocument();
+  });
+
   it('copies the code to the clipboard and shows feedback', async () => {
     const user = userEvent.setup();
     render(<CodePanel code={CODE} language="Portugol" isEmpty={false} />);

@@ -1,2 +1,7 @@
 export * from './types';
-export { workspaceToAst } from './workspaceToAst';
+export {
+  workspaceToAst,
+  workspaceToAstWithSources,
+  type AstWithSources,
+  type StatementSources,
+} from './workspaceToAst';

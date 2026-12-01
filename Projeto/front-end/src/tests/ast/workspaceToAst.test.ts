@@ -1,6 +1,6 @@
 import * as Blockly from 'blockly/core';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { workspaceToAst } from '../../ast';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { workspaceToAst, workspaceToAstWithSources } from '../../ast';
 import { BlockType, registerBlocks } from '../../blocks';
 
 interface BlockState {
@@ -203,6 +203,32 @@ describe('workspaceToAst', () => {
         ],
       },
     ]);
+  });
+
+  it('keeps an "if" without a valid condition so it can be reported', () => {
+    load(ifThen('obstacleAhead', forward()));
+    const [block] = workspace.getBlocksByType(BlockType.If);
+    const original = block.getFieldValue.bind(block);
+    vi.spyOn(block, 'getFieldValue').mockImplementation((name) =>
+      name === 'CONDITION' ? null : original(name),
+    );
+
+    expect(workspaceToAst(workspace).body).toEqual([
+      { type: 'if', condition: null, thenBody: [{ type: 'move', direction: 'forward' }] },
+    ]);
+  });
+
+  it('maps every statement to the id of the block it came from', () => {
+    load(chain(forward(), repeat(2, ifElse('obstacleAhead', [right()], [left()]))));
+
+    const { program, sources } = workspaceToAstWithSources(workspace);
+    const [move, loop] = program.body;
+    const condition = loop.type === 'repeat' ? loop.body[0] : undefined;
+
+    expect(sources.get(move)).toBe(workspace.getBlocksByType(BlockType.MoveForward)[0].id);
+    expect(sources.get(loop)).toBe(workspace.getBlocksByType(BlockType.Repeat)[0].id);
+    expect(sources.get(condition!)).toBe(workspace.getBlocksByType(BlockType.IfElse)[0].id);
+    expect(sources.size).toBe(5);
   });
 
   it('keeps the repeat count inside the allowed range', () => {

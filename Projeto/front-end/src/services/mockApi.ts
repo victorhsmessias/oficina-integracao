@@ -1,4 +1,11 @@
-import { ApiError, type ApiClient, type AuthSession, type User } from './types';
+import {
+  ApiError,
+  type ApiClient,
+  type AuthSession,
+  type Project,
+  type ProjectSummary,
+  type User,
+} from './types';
 
 const MOCK_TOKEN_PREFIX = 'mock.';
 
@@ -58,18 +65,112 @@ function userFromMockToken(token: string): User | null {
   }
 }
 
-export const mockApi: ApiClient = {
-  async loginWithGoogle(idToken: string): Promise<AuthSession> {
-    if (!idToken) throw new ApiError(400, 'Token do Google ausente.');
-    const user = userFromGoogleToken(idToken) ?? DEFAULT_MOCK_USER;
-    return { token: createMockToken(user), user };
-  },
+const PROJECTS_KEY_PREFIX = 'ellp.mock.projects.';
+const PROJECT_NAME_MAX_LENGTH = 100;
 
-  async getCurrentUser(token: string): Promise<User> {
-    const user = userFromMockToken(token);
-    if (!user) throw new ApiError(401, 'Sessão inválida ou expirada.');
-    return user;
-  },
+function requireUser(token: string): User {
+  const user = userFromMockToken(token);
+  if (!user) throw new ApiError(401, 'Sessão inválida ou expirada.');
+  return user;
+}
 
-  async logout(): Promise<void> {},
-};
+function validateName(name: string | undefined): string {
+  const trimmed = (name ?? '').trim();
+  if (!trimmed) throw new ApiError(400, 'name não pode ser vazio');
+  if (trimmed.length > PROJECT_NAME_MAX_LENGTH) {
+    throw new ApiError(400, `name deve ter no máximo ${PROJECT_NAME_MAX_LENGTH} caracteres`);
+  }
+  return trimmed;
+}
+
+const notFound = () => new ApiError(404, 'Projeto não encontrado');
+
+const toSummary = ({ id, name, updatedAt }: Project): ProjectSummary => ({ id, name, updatedAt });
+
+export function createMockApi(
+  storage: Storage = window.localStorage,
+  now: () => Date = () => new Date(),
+  newId: () => string = () => crypto.randomUUID(),
+): ApiClient {
+  function loadProjects(user: User): Project[] {
+    try {
+      const raw = storage.getItem(PROJECTS_KEY_PREFIX + user.id);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? (parsed as Project[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveProjects(user: User, projects: Project[]): void {
+    storage.setItem(PROJECTS_KEY_PREFIX + user.id, JSON.stringify(projects));
+  }
+
+  return {
+    async loginWithGoogle(idToken: string): Promise<AuthSession> {
+      if (!idToken) throw new ApiError(400, 'Token do Google ausente.');
+      const user = userFromGoogleToken(idToken) ?? DEFAULT_MOCK_USER;
+      return { token: createMockToken(user), user };
+    },
+
+    async getCurrentUser(token: string): Promise<User> {
+      return requireUser(token);
+    },
+
+    async logout(): Promise<void> {},
+
+    async listProjects(token) {
+      const projects = loadProjects(requireUser(token));
+      return projects
+        .map(toSummary)
+        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    },
+
+    async getProject(token, id) {
+      const project = loadProjects(requireUser(token)).find((item) => item.id === id);
+      if (!project) throw notFound();
+      return project;
+    },
+
+    async createProject(token, input) {
+      const user = requireUser(token);
+      const timestamp = now().toISOString();
+      const project: Project = {
+        id: newId(),
+        name: validateName(input.name),
+        workspace: input.workspace,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      saveProjects(user, [...loadProjects(user), project]);
+      return project;
+    },
+
+    async updateProject(token, id, input) {
+      const user = requireUser(token);
+      const projects = loadProjects(user);
+      const index = projects.findIndex((item) => item.id === id);
+      if (index < 0) throw notFound();
+
+      const updated: Project = {
+        ...projects[index],
+        ...(input.name !== undefined && { name: validateName(input.name) }),
+        ...(input.workspace !== undefined && { workspace: input.workspace }),
+        updatedAt: now().toISOString(),
+      };
+      projects[index] = updated;
+      saveProjects(user, projects);
+      return updated;
+    },
+
+    async deleteProject(token, id) {
+      const user = requireUser(token);
+      const projects = loadProjects(user);
+      const remaining = projects.filter((item) => item.id !== id);
+      if (remaining.length === projects.length) throw notFound();
+      saveProjects(user, remaining);
+    },
+  };
+}
+
+export const mockApi: ApiClient = createMockApi();

@@ -27,7 +27,7 @@ export type Condition = SensorCondition;
 
 export interface If {
   type: 'if';
-  condition: Condition;
+  condition: Condition | null;
   thenBody: Statement[];
   elseBody?: Statement[];
 }

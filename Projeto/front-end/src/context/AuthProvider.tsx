@@ -64,7 +64,7 @@ export function AuthProvider({
   }, [api, session, sessionStore]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ user: session?.user ?? null, loading, login, logout }),
+    () => ({ user: session?.user ?? null, token: session?.token ?? null, loading, login, logout }),
     [session, loading, login, logout],
   );
 

@@ -1,23 +1,38 @@
 import { useEffect, useRef } from 'react';
 import * as Blockly from 'blockly/core';
 import * as PtBr from 'blockly/msg/pt-br';
-import { workspaceToAst, type Program } from '../ast';
+import { workspaceToAstWithSources, type Program, type StatementSources } from '../ast';
 import { kidsTheme, registerBlocks, toolbox } from '../blocks';
+import type { WorkspaceState } from '../services/api';
+import { warningsByBlockId, type ValidationIssue } from '../validation';
 
 interface BlocklyEditorProps {
   onProgramChange(program: Program): void;
+  onWorkspaceChange?(state: WorkspaceState): void;
+  initialState?: WorkspaceState;
+  onLoadError?(error: unknown): void;
+  issues?: readonly ValidationIssue[];
 }
 
 Blockly.setLocale(PtBr as unknown as Record<string, string>);
 registerBlocks();
 
-export function BlocklyEditor({ onProgramChange }: BlocklyEditorProps) {
+export function BlocklyEditor({
+  onProgramChange,
+  onWorkspaceChange,
+  initialState,
+  onLoadError,
+  issues,
+}: BlocklyEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const onProgramChangeRef = useRef(onProgramChange);
+  const callbacksRef = useRef({ onProgramChange, onWorkspaceChange, onLoadError });
+  const initialStateRef = useRef(initialState);
+  const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
+  const sourcesRef = useRef<StatementSources>(new Map());
 
   useEffect(() => {
-    onProgramChangeRef.current = onProgramChange;
-  }, [onProgramChange]);
+    callbacksRef.current = { onProgramChange, onWorkspaceChange, onLoadError };
+  }, [onProgramChange, onWorkspaceChange, onLoadError]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -34,21 +49,56 @@ export function BlocklyEditor({ onProgramChange }: BlocklyEditorProps) {
       grid: { spacing: 24, length: 2, colour: '#DCE4F0', snap: true },
     });
 
-    const emitProgram = (event: Blockly.Events.Abstract) => {
-      if (event.isUiEvent) return;
-      onProgramChangeRef.current(workspaceToAst(workspace));
+    workspaceRef.current = workspace;
+
+    const emitChanges = () => {
+      const { program, sources } = workspaceToAstWithSources(workspace);
+      sourcesRef.current = sources;
+      callbacksRef.current.onProgramChange(program);
+      callbacksRef.current.onWorkspaceChange?.(Blockly.serialization.workspaces.save(workspace));
     };
-    workspace.addChangeListener(emitProgram);
+
+    if (initialStateRef.current) {
+      try {
+        Blockly.serialization.workspaces.load(initialStateRef.current, workspace);
+      } catch (error) {
+        workspace.clear();
+        callbacksRef.current.onLoadError?.(error);
+      }
+      emitChanges();
+    }
+
+    const handleEvent = (event: Blockly.Events.Abstract) => {
+      if (event.isUiEvent) return;
+      emitChanges();
+    };
+    workspace.addChangeListener(handleEvent);
 
     const resizeObserver = new ResizeObserver(() => Blockly.svgResize(workspace));
     resizeObserver.observe(container);
 
     return () => {
       resizeObserver.disconnect();
-      workspace.removeChangeListener(emitProgram);
+      workspace.removeChangeListener(handleEvent);
+      workspaceRef.current = null;
       workspace.dispose();
     };
   }, []);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+
+    const warnings = warningsByBlockId(issues ?? [], sourcesRef.current);
+    Blockly.Events.disable();
+    try {
+      for (const block of workspace.getAllBlocks(false)) {
+        block.setWarningText(warnings.get(block.id) ?? null);
+      }
+    } finally {
+      Blockly.Events.enable();
+    }
+  }, [issues]);
 
   return (
     <div

@@ -3,21 +3,27 @@ import type { Program, Statement } from '../../ast';
 import { codeGenerator } from '../../generators';
 import {
   loopVariable,
-  provisionalPortugolGenerator as generator,
-} from '../../generators/provisionalPortugolGenerator';
+  portugolGenerator as generator,
+} from '../../generators/portugolGenerator';
 
 const program = (...body: Statement[]): Program => ({ type: 'program', body });
 
-describe('provisional Portugol generator', () => {
+describe('Portugol generator', () => {
   it('is the generator used by the application', () => {
     expect(codeGenerator).toBe(generator);
     expect(generator.language).toBe('Portugol');
   });
 
+  it('refuses to generate an "if" without condition (programs must be validated first)', () => {
+    expect(() =>
+      generator.generate(program({ type: 'if', condition: null, thenBody: [] })),
+    ).toThrow('Programa inválido');
+  });
+
   it('generates the program skeleton for an empty program', () => {
     expect(generator.generate(program())).toBe(
       [
-        '// Código gerado automaticamente (gerador PROVISÓRIO)',
+        '// Código gerado pelo ELLP Blocos',
         'programa',
         '{',
         '\tfuncao inicio()',
@@ -38,7 +44,7 @@ describe('provisional Portugol generator', () => {
 
     expect(code).toBe(
       [
-        '// Código gerado automaticamente (gerador PROVISÓRIO)',
+        '// Código gerado pelo ELLP Blocos',
         'programa',
         '{',
         '\tfuncao inicio()',

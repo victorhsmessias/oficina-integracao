@@ -6,6 +6,7 @@ interface CodePanelProps {
   code: string;
   language: string;
   isEmpty: boolean;
+  issues?: readonly string[];
   feedbackMs?: number;
 }
 
@@ -15,8 +16,15 @@ const COPY_LABELS: Record<CopyStatus, string> = {
   error: 'Não foi possível copiar',
 };
 
-export function CodePanel({ code, language, isEmpty, feedbackMs = 2000 }: CodePanelProps) {
+export function CodePanel({
+  code,
+  language,
+  isEmpty,
+  issues = [],
+  feedbackMs = 2000,
+}: CodePanelProps) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
+  const hasIssues = !isEmpty && issues.length > 0;
 
   useEffect(() => {
     if (copyStatus === 'idle') return;
@@ -41,7 +49,7 @@ export function CodePanel({ code, language, isEmpty, feedbackMs = 2000 }: CodePa
           type="button"
           className={`button code-panel__copy code-panel__copy--${copyStatus}`}
           onClick={handleCopy}
-          disabled={isEmpty}
+          disabled={isEmpty || hasIssues}
         >
           {COPY_LABELS[copyStatus]}
         </button>
@@ -52,6 +60,17 @@ export function CodePanel({ code, language, isEmpty, feedbackMs = 2000 }: CodePa
           Arraste blocos da caixa de ferramentas para montar o seu programa. O código vai aparecer
           aqui! 🤖
         </p>
+      ) : hasIssues ? (
+        <div className="code-panel__issues" aria-live="polite" aria-label="Problemas nos blocos">
+          <p className="code-panel__issues-title">
+            Ainda não dá para gerar o código. Arrume {issues.length === 1 ? 'este bloco' : 'estes blocos'}:
+          </p>
+          <ul>
+            {issues.map((issue, index) => (
+              <li key={index}>{issue}</li>
+            ))}
+          </ul>
+        </div>
       ) : (
         <pre className="code-panel__code" aria-label={`Código ${language} gerado`}>
           <code>{code}</code>
