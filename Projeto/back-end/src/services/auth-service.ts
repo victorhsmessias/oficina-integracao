@@ -28,6 +28,11 @@ export class AuthService {
     };
   }
 
+  async refreshSession(userId: string): Promise<AuthResult> {
+    const user = await this.getCurrentUser(userId);
+    return { token: this.sessions.sign(user.id), user };
+  }
+
   async getCurrentUser(userId: string): Promise<PublicUser> {
     const user = await this.users.findById(userId);
     if (!user) {
