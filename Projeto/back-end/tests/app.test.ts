@@ -2,6 +2,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app.js';
+import { JwtSessionProvider } from '../src/infra/auth/jwt-session-provider.js';
 import { AuthService } from '../src/services/auth-service.js';
 import { ProjectService } from '../src/services/project-service.js';
 import {
@@ -99,6 +100,77 @@ describe('API ELLP Blocos', () => {
     expect(
       (await request(app).post('/auth/logout').set('Authorization', `Bearer ${token}`)).status
     ).toBe(204);
+  });
+
+  describe('POST /auth/refresh', () => {
+    const secret = 'segredo-de-teste-da-renovacao';
+    const jwtSessions = new JwtSessionProvider(secret, '8h');
+    const refreshApp = createApp({
+      authService: new AuthService(users, new FakeGoogleVerifier(), jwtSessions),
+      projectService: new ProjectService(projects),
+      sessions: jwtSessions,
+      databaseHealth,
+      corsOrigins: ['http://localhost:5173']
+    });
+
+    it('devolve um JWT aceito pelo GET /me e o usuário público', async () => {
+      const response = await request(refreshApp)
+        .post('/auth/refresh')
+        .set('Authorization', `Bearer ${jwtSessions.sign(userFixture.id)}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({
+        token: expect.any(String),
+        user: {
+          id: userFixture.id,
+          name: userFixture.name,
+          email: userFixture.email,
+          avatarUrl: userFixture.avatarUrl
+        }
+      });
+
+      const me = await request(refreshApp)
+        .get('/me')
+        .set('Authorization', `Bearer ${response.body.token}`);
+      expect(me.status).toBe(200);
+      expect(me.body).toEqual(response.body.user);
+    });
+
+    it('recusa requisição sem Authorization', async () => {
+      const response = await request(refreshApp).post('/auth/refresh');
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ message: 'Token de autenticação não informado' });
+    });
+
+    it('recusa um JWT expirado', async () => {
+      const expiredToken = new JwtSessionProvider(secret, '-1s').sign(userFixture.id);
+      const response = await request(refreshApp)
+        .post('/auth/refresh')
+        .set('Authorization', `Bearer ${expiredToken}`);
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ message: 'Sessão expirada' });
+    });
+
+    it('recusa um JWT adulterado', async () => {
+      const token = jwtSessions.sign(userFixture.id);
+      const signatureStart = token.lastIndexOf('.') + 1;
+      const firstCharacter = token[signatureStart] === 'A' ? 'B' : 'A';
+      const alteredToken = token.slice(0, signatureStart) + firstCharacter + token.slice(signatureStart + 1);
+      const response = await request(refreshApp)
+        .post('/auth/refresh')
+        .set('Authorization', `Bearer ${alteredToken}`);
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ message: 'Sessão inválida' });
+    });
+
+    it('recusa um JWT válido de um usuário removido', async () => {
+      users.user = null;
+      const response = await request(refreshApp)
+        .post('/auth/refresh')
+        .set('Authorization', `Bearer ${jwtSessions.sign(userFixture.id)}`);
+      expect(response.status).toBe(401);
+      expect(response.body).toEqual({ message: 'Sessão inválida' });
+    });
   });
 
   it('cria, lista, lê, atualiza e exclui somente o projeto do usuário', async () => {

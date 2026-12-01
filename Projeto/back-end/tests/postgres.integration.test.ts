@@ -14,19 +14,31 @@ integrationSuite('integração com PostgreSQL real', () => {
   const prisma = createPrismaClient(databaseUrl!);
   const users = new PrismaUserRepository(prisma);
   const projects = new PrismaProjectRepository(prisma);
-  const googleId = `integration-${randomUUID()}`;
-  const email = `${googleId}@example.test`;
-  let userId = '';
+  const userIds: string[] = [];
+
+  async function createUser(name: string) {
+    const googleId = `integration-${randomUUID()}`;
+    const user = await users.upsertGoogleUser({
+      googleId,
+      email: `${googleId}@example.test`,
+      name
+    });
+    userIds.push(user.id);
+    return user;
+  }
 
   beforeAll(async () => {
     await prisma.$connect();
   });
 
   afterAll(async () => {
-    if (userId) {
-      await prisma.user.deleteMany({ where: { id: userId } });
+    try {
+      if (userIds.length > 0) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      }
+    } finally {
+      await prisma.$disconnect();
     }
-    await prisma.$disconnect();
   });
 
   it('consulta a disponibilidade do banco', async () => {
@@ -34,12 +46,7 @@ integrationSuite('integração com PostgreSQL real', () => {
   });
 
   it('persiste usuário Google e executa o ciclo completo de projetos', async () => {
-    const user = await users.upsertGoogleUser({
-      googleId,
-      email,
-      name: 'Usuário de integração'
-    });
-    userId = user.id;
+    const user = await createUser('Usuário de integração');
 
     const created = await projects.create(user.id, {
       name: 'Projeto PostgreSQL',
@@ -58,5 +65,24 @@ integrationSuite('integração com PostgreSQL real', () => {
 
     await expect(projects.deleteOwnedById(user.id, created.id)).resolves.toBe(true);
     await expect(projects.findOwnedById(user.id, created.id)).resolves.toBeNull();
+  });
+
+  it('impede outro usuário de listar, ler, editar ou excluir o projeto', async () => {
+    const owner = await createUser('Dono do projeto');
+    const otherUser = await createUser('Outro usuário');
+    const created = await projects.create(owner.id, {
+      name: 'Projeto do dono',
+      workspace: { blocks: { languageVersion: 0, blocks: [] } },
+      schemaVersion: 1
+    });
+
+    await expect(projects.listByUser(otherUser.id)).resolves.toEqual([]);
+    await expect(projects.findOwnedById(otherUser.id, created.id)).resolves.toBeNull();
+    await expect(
+      projects.updateOwnedById(otherUser.id, created.id, { name: 'invadido' })
+    ).resolves.toBeNull();
+    await expect(projects.deleteOwnedById(otherUser.id, created.id)).resolves.toBe(false);
+
+    await expect(projects.findOwnedById(owner.id, created.id)).resolves.toEqual(created);
   });
 });

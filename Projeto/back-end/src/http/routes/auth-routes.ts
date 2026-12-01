@@ -21,6 +21,14 @@ export function createAuthRouter(
     })
   );
 
+  router.post(
+    '/auth/refresh',
+    requireAuth,
+    asyncHandler(async (request, response) => {
+      response.status(200).json(await authService.refreshSession(request.userId!));
+    })
+  );
+
   router.get(
     '/me',
     requireAuth,

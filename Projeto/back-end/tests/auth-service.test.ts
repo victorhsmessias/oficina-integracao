@@ -32,4 +32,30 @@ describe('AuthService', () => {
       message: 'Sessão inválida'
     });
   });
+
+  it('renova a sessão e devolve o usuário público', async () => {
+    const sessions = new FakeSessionProvider();
+    const service = new AuthService(new FakeUserRepository(), new FakeGoogleVerifier(), sessions);
+
+    await expect(service.refreshSession(userFixture.id)).resolves.toEqual({
+      token: sessions.sign(userFixture.id),
+      user: {
+        id: userFixture.id,
+        name: userFixture.name,
+        email: userFixture.email,
+        avatarUrl: userFixture.avatarUrl
+      }
+    });
+  });
+
+  it('recusa renovar a sessão de um usuário removido', async () => {
+    const users = new FakeUserRepository();
+    users.user = null;
+    const service = new AuthService(users, new FakeGoogleVerifier(), new FakeSessionProvider());
+
+    await expect(service.refreshSession(userFixture.id)).rejects.toMatchObject({
+      statusCode: 401,
+      message: 'Sessão inválida'
+    });
+  });
 });
