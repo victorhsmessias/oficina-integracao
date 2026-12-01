@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -126,6 +126,27 @@ describe('EditorPage – code generation', () => {
 
     expect(screen.queryByLabelText('Problemas nos blocos')).not.toBeInTheDocument();
     expect(screen.getByLabelText('Código Linguagem Teste gerado')).toHaveTextContent('1 comando(s)');
+  });
+
+  it('lets the robot run only complete programs', async () => {
+    const user = userEvent.setup();
+    await renderEditor();
+    const run = () => screen.getByRole('button', { name: '▶ Executar' });
+
+    expect(run()).toBeDisabled();
+    expect(screen.getByTestId('simulator-status')).toHaveTextContent('Monte um programa');
+
+    await user.click(screen.getByRole('button', { name: 'adicionar repetir vazio' }));
+    expect(run()).toBeDisabled();
+    expect(screen.getByTestId('simulator-status')).toHaveTextContent('Arrume os blocos');
+
+    await user.click(screen.getByRole('button', { name: 'adicionar bloco' }));
+    expect(run()).toBeEnabled();
+
+    await user.click(run());
+    await waitFor(() => expect(screen.getByTestId('simulator-robot')).toHaveAttribute('data-x', '1'), {
+      timeout: 3000,
+    });
   });
 
   it('shows the logged user in the header', async () => {

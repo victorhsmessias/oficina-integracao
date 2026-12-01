@@ -113,6 +113,11 @@ export function createMockApi(
       return { token: createMockToken(user), user };
     },
 
+    async refreshSession(token: string): Promise<AuthSession> {
+      const user = requireUser(token);
+      return { token: createMockToken(user), user };
+    },
+
     async getCurrentUser(token: string): Promise<User> {
       return requireUser(token);
     },

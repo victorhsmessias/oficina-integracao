@@ -25,6 +25,8 @@ export default defineConfig({
       thresholds: {
         'src/ast/**': minimumCoverage,
         'src/generators/**': minimumCoverage,
+        'src/validation/**': minimumCoverage,
+        'src/simulator/**': minimumCoverage,
       },
     },
   },

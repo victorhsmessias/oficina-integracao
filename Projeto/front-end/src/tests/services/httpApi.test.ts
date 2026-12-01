@@ -45,6 +45,18 @@ describe('httpApi', () => {
     expect(headers.get('Authorization')).toBe('Bearer session-token');
   });
 
+  it('POST /auth/refresh renews the session with the bearer token', async () => {
+    const { api, fetchFn } = setup(jsonResponse(testSession));
+
+    await expect(api.refreshSession('old-token')).resolves.toEqual(testSession);
+
+    const { url, init, headers } = lastRequest(fetchFn);
+    expect(url).toBe(`${BASE_URL}/auth/refresh`);
+    expect(init.method).toBe('POST');
+    expect(init.body).toBeUndefined();
+    expect(headers.get('Authorization')).toBe('Bearer old-token');
+  });
+
   it('POST /auth/logout accepts 204 No Content', async () => {
     const { api, fetchFn } = setup(new Response(null, { status: 204 }));
 

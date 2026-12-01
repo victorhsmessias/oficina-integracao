@@ -1,7 +1,12 @@
 import { useEffect, useRef } from 'react';
 import * as Blockly from 'blockly/core';
 import * as PtBr from 'blockly/msg/pt-br';
-import { workspaceToAstWithSources, type Program, type StatementSources } from '../ast';
+import {
+  workspaceToAstWithSources,
+  type Program,
+  type Statement,
+  type StatementSources,
+} from '../ast';
 import { kidsTheme, registerBlocks, toolbox } from '../blocks';
 import type { WorkspaceState } from '../services/api';
 import { warningsByBlockId, type ValidationIssue } from '../validation';
@@ -12,6 +17,7 @@ interface BlocklyEditorProps {
   initialState?: WorkspaceState;
   onLoadError?(error: unknown): void;
   issues?: readonly ValidationIssue[];
+  highlightedStatement?: Statement | null;
 }
 
 Blockly.setLocale(PtBr as unknown as Record<string, string>);
@@ -23,6 +29,7 @@ export function BlocklyEditor({
   initialState,
   onLoadError,
   issues,
+  highlightedStatement = null,
 }: BlocklyEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const callbacksRef = useRef({ onProgramChange, onWorkspaceChange, onLoadError });
@@ -99,6 +106,13 @@ export function BlocklyEditor({
       Blockly.Events.enable();
     }
   }, [issues]);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace) return;
+    const blockId = highlightedStatement ? sourcesRef.current.get(highlightedStatement) : undefined;
+    workspace.highlightBlock(blockId ?? null);
+  }, [highlightedStatement]);
 
   return (
     <div

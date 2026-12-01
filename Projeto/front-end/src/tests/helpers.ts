@@ -17,6 +17,7 @@ export const testProject: Project = {
 export function createFakeApi(overrides: Partial<ApiClient> = {}): ApiClient {
   return {
     loginWithGoogle: vi.fn(async () => testSession),
+    refreshSession: vi.fn(async () => testSession),
     getCurrentUser: vi.fn(async () => testUser),
     logout: vi.fn(async () => {}),
     listProjects: vi.fn(async () => []),

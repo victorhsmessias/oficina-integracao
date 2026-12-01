@@ -72,6 +72,44 @@ test('gera o condicional Se a partir do bloco de condição', async ({ page }) =
   await expect(codePanel(page)).toContainText('virarEsquerda()');
 });
 
+test('o robô executa o programa e anda no mapa', async ({ page }) => {
+  await page.getByRole('link', { name: '+ Novo projeto' }).click();
+  const robot = page.getByTestId('simulator-robot');
+  await expect(robot).toHaveAttribute('data-x', '0');
+  await expect(robot).toHaveAttribute('data-y', '7');
+
+  await dropOnEmptyArea(page, 'Movimento', 'Andar para frente');
+  await dropBelow(page, workspaceBlock(page, 'Andar para frente'), 'Movimento', 'Andar para frente');
+  await dropBelow(page, workspaceBlock(page, 'Andar para frente'), 'Movimento', 'Virar à esquerda');
+  await dropBelow(page, workspaceBlock(page, 'Virar à esquerda'), 'Repetição', 'Repetir');
+  await dropInside(page, workspaceBlock(page, 'Repetir'), 'Movimento', 'Andar para frente');
+
+  await page.getByLabel('Velocidade').selectOption('rapido');
+  await page.getByRole('button', { name: '▶ Executar' }).click();
+
+  await expect(page.getByTestId('simulator-status')).toContainText(
+    'Programa concluído, mas o robô ainda não chegou na estrela.',
+  );
+  await expect(robot).toHaveAttribute('data-x', '2');
+  await expect(robot).toHaveAttribute('data-y', '4');
+  await expect(robot).toHaveAttribute('data-heading', 'north');
+
+  await page.getByRole('button', { name: '↺ Reiniciar' }).click();
+  await expect(robot).toHaveAttribute('data-y', '7');
+});
+
+test('o robô para ao bater em um obstáculo', async ({ page }) => {
+  await page.getByRole('link', { name: '+ Novo projeto' }).click();
+  await dropOnEmptyArea(page, 'Repetição', 'Repetir');
+  await dropInside(page, workspaceBlock(page, 'Repetir'), 'Movimento', 'Andar para frente');
+
+  await page.getByLabel('Velocidade').selectOption('rapido');
+  await page.getByRole('button', { name: '▶ Executar' }).click();
+
+  await expect(page.getByTestId('simulator-status')).toContainText('Opa! O robô bateu em um obstáculo.');
+  await expect(page.getByTestId('simulator-robot')).toHaveAttribute('data-x', '2');
+});
+
 test('salva, reabre e exclui um projeto', async ({ page }) => {
   await page.getByRole('link', { name: '+ Novo projeto' }).click();
   await page.getByLabel('Nome do projeto').fill('Robô no labirinto');

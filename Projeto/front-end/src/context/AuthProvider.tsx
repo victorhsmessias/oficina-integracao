@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { apiClient, type ApiClient, type AuthSession } from '../services/api';
+import { ApiError, apiClient, type ApiClient, type AuthSession } from '../services/api';
 import { createLocalSessionStore, type SessionStore } from '../services/sessionStorage';
 import { AuthContext, type AuthContextValue } from './AuthContext';
 
@@ -7,7 +7,10 @@ interface AuthProviderProps {
   children: ReactNode;
   api?: ApiClient;
   sessionStore?: SessionStore;
+  refreshIntervalMs?: number;
 }
+
+export const SESSION_REFRESH_INTERVAL_MS = 30 * 60 * 1000;
 
 const defaultSessionStore = createLocalSessionStore();
 
@@ -15,6 +18,7 @@ export function AuthProvider({
   children,
   api = apiClient,
   sessionStore = defaultSessionStore,
+  refreshIntervalMs = SESSION_REFRESH_INTERVAL_MS,
 }: AuthProviderProps) {
   const [storedSession] = useState(() => sessionStore.load());
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -25,12 +29,11 @@ export function AuthProvider({
     let active = true;
 
     api
-      .getCurrentUser(storedSession.token)
-      .then((user) => {
+      .refreshSession(storedSession.token)
+      .then((renewed) => {
         if (!active) return;
-        const refreshed = { token: storedSession.token, user };
-        sessionStore.save(refreshed);
-        setSession(refreshed);
+        sessionStore.save(renewed);
+        setSession(renewed);
       })
       .catch(() => {
         if (active) sessionStore.clear();
@@ -43,6 +46,44 @@ export function AuthProvider({
       active = false;
     };
   }, [api, sessionStore, storedSession]);
+
+  const token = session?.token;
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    let lastRefreshAt = Date.now();
+
+    const refresh = () => {
+      lastRefreshAt = Date.now();
+      api
+        .refreshSession(token)
+        .then((renewed) => {
+          if (!active) return;
+          sessionStore.save(renewed);
+          setSession(renewed);
+        })
+        .catch((error: unknown) => {
+          if (!active || !(error instanceof ApiError) || error.status !== 401) return;
+          sessionStore.clear();
+          setSession(null);
+        });
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastRefreshAt >= refreshIntervalMs) refresh();
+    };
+
+    const timer = setInterval(refresh, refreshIntervalMs);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [api, sessionStore, token, refreshIntervalMs]);
 
   const login = useCallback(
     async (idToken: string) => {

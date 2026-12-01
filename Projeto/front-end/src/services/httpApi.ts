@@ -43,6 +43,8 @@ export function createHttpApi(baseUrl: string, fetchFn: Fetch = (...args) => fet
         body: JSON.stringify({ idToken }),
       }),
 
+    refreshSession: (token) => request<AuthSession>('/auth/refresh', { method: 'POST' }, token),
+
     getCurrentUser: (token) => request<User>('/me', { method: 'GET' }, token),
 
     logout: (token) => request<void>('/auth/logout', { method: 'POST' }, token),

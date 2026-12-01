@@ -32,6 +32,7 @@ export type UpdateProjectInput = Partial<CreateProjectInput>;
 
 export interface ApiClient {
   loginWithGoogle(idToken: string): Promise<AuthSession>;
+  refreshSession(token: string): Promise<AuthSession>;
   getCurrentUser(token: string): Promise<User>;
   logout(token: string): Promise<void>;
 

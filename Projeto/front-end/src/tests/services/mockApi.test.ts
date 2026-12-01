@@ -56,6 +56,13 @@ describe('mockApi', () => {
     await expect(mockApi.getCurrentUser(session.token)).resolves.toEqual(session.user);
   });
 
+  it('renews a valid session and rejects an unknown one', async () => {
+    const session = await mockApi.loginWithGoogle(fakeGoogleToken({ email: 'maria@example.com' }));
+
+    await expect(mockApi.refreshSession(session.token)).resolves.toEqual(session);
+    await expect(mockApi.refreshSession('something-else')).rejects.toMatchObject({ status: 401 });
+  });
+
   it('rejects unknown tokens with 401', async () => {
     const error = await mockApi.getCurrentUser('something-else').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ApiError);

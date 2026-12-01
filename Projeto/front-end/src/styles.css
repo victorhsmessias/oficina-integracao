@@ -191,6 +191,171 @@ h2 {
   overflow: hidden;
 }
 
+.editor-layout__code {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.editor-layout__code .code-panel {
+  flex: 1;
+  min-height: 220px;
+  height: auto;
+  border-top: 1px solid var(--color-border);
+}
+
+.simulator {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+}
+
+.simulator__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.simulator__header h2 {
+  font-size: 1.1rem;
+}
+
+.simulator__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.simulator__controls .button {
+  padding: 0.4rem 0.8rem;
+}
+
+.simulator__speed select {
+  font: inherit;
+  font-weight: 700;
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.simulator__stage {
+  display: flex;
+  justify-content: center;
+  padding: 0.75rem 1rem 0.25rem;
+}
+
+.simulator__map {
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--color-border);
+  overflow: visible;
+}
+
+.simulator__cell {
+  fill: #eef7ee;
+}
+
+.simulator__cell--alt {
+  fill: #e3f1e3;
+}
+
+.simulator__goal {
+  fill: #ffc531;
+  stroke: #d99a00;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.simulator__rock path:first-child {
+  fill: #8d96a3;
+  stroke: #5f6874;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.simulator__rock-shine {
+  fill: none;
+  stroke: #c3c9d1;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.simulator__bump {
+  fill: rgba(201, 42, 42, 0.25);
+  stroke: var(--color-error);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+.simulator__robot-position,
+.simulator__robot {
+  transition-property: transform;
+  transition-timing-function: ease-in-out;
+}
+
+.simulator__robot-body {
+  fill: var(--color-primary);
+  stroke: var(--color-primary-dark);
+  stroke-width: 1.5;
+}
+
+.simulator__robot-wheel {
+  fill: #33415c;
+}
+
+.simulator__robot-nose {
+  fill: #ff8c1a;
+  stroke: #d66d00;
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.simulator__robot-eye {
+  fill: #fff;
+}
+
+.simulator__robot-mouth {
+  fill: #fff;
+  opacity: 0.85;
+}
+
+.simulator__robot--bumped .simulator__robot-body {
+  fill: var(--color-error);
+  stroke: #8f1d1d;
+}
+
+.simulator__status {
+  margin: 0;
+  padding: 0.5rem 1rem 0.85rem;
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-muted);
+}
+
+.simulator__status--success {
+  color: var(--color-success);
+}
+
+.simulator__status--error {
+  color: var(--color-error);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simulator__robot-position,
+  .simulator__robot {
+    transition: none;
+  }
+}
+
 .blockly-editor {
   width: 100%;
   height: 100%;
@@ -459,6 +624,7 @@ a.button {
 
   .editor-layout__code {
     min-height: 240px;
+    overflow: visible;
   }
 
   .app-header__name {

@@ -50,7 +50,7 @@ describe('ProtectedRoute', () => {
 
   it('redirects to /login when the saved session has expired', async () => {
     const api = createFakeApi({
-      getCurrentUser: async () => {
+      refreshSession: async () => {
         throw new Error('401');
       },
     });

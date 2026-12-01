@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { emptyProgram, isEmptyProgram, type Program } from '../ast';
+import { emptyProgram, isEmptyProgram, type Program, type Statement } from '../ast';
 import { AppHeader } from '../components/AppHeader';
 import { BlocklyEditor } from '../components/BlocklyEditor';
 import { CodePanel } from '../components/CodePanel';
+import { SimulatorPanel } from '../components/SimulatorPanel';
 import { useAuth } from '../context/useAuth';
 import { codeGenerator, type CodeGenerator } from '../generators';
 import { validateProgram } from '../validation';
@@ -139,6 +140,7 @@ function ProjectEditor({ project, justCreated = false, generator, api }: Project
   const errorMessage = useApiErrorMessage();
 
   const [program, setProgram] = useState<Program>(emptyProgram);
+  const [activeStatement, setActiveStatement] = useState<Statement | null>(null);
   const validation = useMemo(() => validateProgram(program), [program]);
   const code = useMemo(
     () => (validation.valid ? generator.generate(program) : ''),
@@ -289,9 +291,16 @@ function ProjectEditor({ project, justCreated = false, generator, api }: Project
             onWorkspaceChange={handleWorkspaceChange}
             onLoadError={handleLoadError}
             issues={validation.issues}
+            highlightedStatement={activeStatement}
           />
         </section>
         <aside className="editor-layout__code">
+          <SimulatorPanel
+            program={program}
+            canRun={validation.valid && !isEmptyProgram(program)}
+            isEmpty={isEmptyProgram(program)}
+            onActiveStatementChange={setActiveStatement}
+          />
           <CodePanel
             code={code}
             language={generator.language}
