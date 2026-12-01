@@ -3,6 +3,7 @@ import type { User } from '../services/api';
 
 export interface AuthContextValue {
   user: User | null;
+  token: string | null;
   loading: boolean;
   login(idToken: string): Promise<void>;
   logout(): Promise<void>;

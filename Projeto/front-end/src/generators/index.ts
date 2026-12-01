@@ -1,6 +1,6 @@
 import type { CodeGenerator } from './CodeGenerator';
-import { provisionalPortugolGenerator } from './provisionalPortugolGenerator';
+import { portugolGenerator } from './portugolGenerator';
 
 export type { CodeGenerator } from './CodeGenerator';
 
-export const codeGenerator: CodeGenerator = provisionalPortugolGenerator;
+export const codeGenerator: CodeGenerator = portugolGenerator;

@@ -22,6 +22,13 @@ export function loopVariable(depth: number): string {
   return LOOP_VARIABLES[depth] ?? `i${depth + 1}`;
 }
 
+function conditionCall(condition: Condition | null): string {
+  if (!condition) {
+    throw new Error('Programa inválido: bloco "Se" sem condição. Valide o programa antes de gerar o código.');
+  }
+  return CONDITION_CALLS[condition.sensor];
+}
+
 function indent(level: number): string {
   return INDENT.repeat(level);
 }
@@ -49,7 +56,7 @@ function generateStatement(statement: Statement, level: number, loopDepth: numbe
 
     case 'if':
       return [
-        `${pad}se (${CONDITION_CALLS[statement.condition.sensor]})`,
+        `${pad}se (${conditionCall(statement.condition)})`,
         `${pad}{`,
         ...generateBlock(statement.thenBody, level + 1, loopDepth),
         `${pad}}`,
@@ -65,11 +72,11 @@ function generateStatement(statement: Statement, level: number, loopDepth: numbe
   }
 }
 
-export const provisionalPortugolGenerator: CodeGenerator = {
+export const portugolGenerator: CodeGenerator = {
   language: 'Portugol',
   generate(program: Program): string {
     return [
-      '// Código gerado automaticamente (gerador PROVISÓRIO)',
+      '// Código gerado pelo ELLP Blocos',
       'programa',
       '{',
       `${indent(1)}funcao inicio()`,

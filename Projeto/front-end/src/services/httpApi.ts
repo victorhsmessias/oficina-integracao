@@ -1,4 +1,11 @@
-import { ApiError, type ApiClient, type AuthSession, type User } from './types';
+import {
+  ApiError,
+  type ApiClient,
+  type AuthSession,
+  type Project,
+  type ProjectSummary,
+  type User,
+} from './types';
 
 interface ErrorBody {
   message?: string;
@@ -39,5 +46,23 @@ export function createHttpApi(baseUrl: string, fetchFn: Fetch = (...args) => fet
     getCurrentUser: (token) => request<User>('/me', { method: 'GET' }, token),
 
     logout: (token) => request<void>('/auth/logout', { method: 'POST' }, token),
+
+    listProjects: (token) => request<ProjectSummary[]>('/projects', { method: 'GET' }, token),
+
+    getProject: (token, id) =>
+      request<Project>(`/projects/${encodeURIComponent(id)}`, { method: 'GET' }, token),
+
+    createProject: (token, input) =>
+      request<Project>('/projects', { method: 'POST', body: JSON.stringify(input) }, token),
+
+    updateProject: (token, id, input) =>
+      request<Project>(
+        `/projects/${encodeURIComponent(id)}`,
+        { method: 'PUT', body: JSON.stringify(input) },
+        token,
+      ),
+
+    deleteProject: (token, id) =>
+      request<void>(`/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }, token),
   };
 }

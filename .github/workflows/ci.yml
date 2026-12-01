@@ -1,0 +1,101 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Back-end (tipos, testes e cobertura)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Projeto/back-end
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ellp_blocos_test
+          POSTGRES_USER: ellp
+          POSTGRES_PASSWORD: ellp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ellp -d ellp_blocos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://ellp:ellp@localhost:5432/ellp_blocos_test?schema=public
+      TEST_DATABASE_URL: postgresql://ellp:ellp@localhost:5432/ellp_blocos_test?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Projeto/back-end/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npx prisma migrate deploy
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cobertura-back-end
+          path: Projeto/back-end/coverage
+          if-no-files-found: ignore
+
+  frontend:
+    name: Front-end (lint, build, testes e cobertura)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Projeto/front-end
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Projeto/front-end/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: npm run test:coverage
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cobertura-front-end
+          path: Projeto/front-end/coverage
+          if-no-files-found: ignore
+
+  e2e:
+    name: Testes E2E (Playwright)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Projeto/front-end
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Projeto/front-end/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relatorio-e2e
+          path: Projeto/front-end/playwright-report
+          if-no-files-found: ignore
